@@ -23,7 +23,9 @@ CREATE INDEX IF NOT EXISTS clips_by_views ON clips (channel_id, views_count DESC
 CREATE TABLE IF NOT EXISTS sync_state (
     channel_id INTEGER PRIMARY KEY,
     complete   INTEGER NOT NULL,   -- 1 once a full crawl has finished
-    synced_at  REAL NOT NULL       -- unix time of the last finished sync
+    synced_at  REAL NOT NULL,      -- unix time of the last finished sync
+    covered_from TEXT              -- NULL when complete=1; otherwise every clip created at or
+                                   -- after this ISO time is cached (a "recent window" sync)
 );
 """
 
@@ -32,6 +34,9 @@ class ClipCache:
     def __init__(self, path: str):
         self.db = sqlite3.connect(path)
         self.db.executescript(SCHEMA)
+        if "covered_from" not in {r[1] for r in self.db.execute("PRAGMA table_info(sync_state)")}:
+            with self.db:  # cache created by an older version
+                self.db.execute("ALTER TABLE sync_state ADD COLUMN covered_from TEXT")
 
     def close(self) -> None:
         self.db.close()
@@ -71,6 +76,26 @@ class ClipCache:
         ).fetchone()
         return (bool(row[0]), row[1]) if row else (False, 0.0)
 
+    def covered_from(self, channel_id: int) -> Optional[str]:
+        """ISO time from which a window sync has cached everything, or None."""
+        row = self.db.execute("SELECT covered_from FROM sync_state WHERE channel_id=?", (channel_id,)).fetchone()
+        return row[0] if row else None
+
     def mark_synced(self, channel_id: int) -> None:
+        """A full crawl finished: the whole channel is cached."""
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO sync_state VALUES (?,1,?)", (channel_id, time.time()))
+            self.db.execute(
+                "INSERT OR REPLACE INTO sync_state (channel_id, complete, synced_at, covered_from) VALUES (?,1,?,NULL)",
+                (channel_id, time.time()))
+
+    def mark_window(self, channel_id: int, covered_from: str) -> None:
+        """A crawl back to `covered_from` finished (never downgrades a complete channel)."""
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO sync_state (channel_id, complete, synced_at, covered_from) VALUES (?,0,?,?)",
+                (channel_id, time.time(), covered_from))
+
+    def touch_synced(self, channel_id: int) -> None:
+        """Record that an up-to-date check just finished, keeping the coverage as it is."""
+        with self.db:
+            self.db.execute("UPDATE sync_state SET synced_at=? WHERE channel_id=?", (time.time(), channel_id))

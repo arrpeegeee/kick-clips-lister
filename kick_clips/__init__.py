@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 from dataclasses import dataclass
 import sys
@@ -93,6 +94,11 @@ class Progress:
 
 def _print_progress(p: Progress) -> None:
     print(p, file=sys.stderr, flush=True)
+
+
+def _parse_ts(text: str) -> datetime:
+    d = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
 class KickClips:
@@ -182,6 +188,91 @@ class KickClips:
             self._sync(channel_id, complete, time_range)
         for d in self.cache.read(channel_id, sort):
             yield Clip.from_api(d)
+
+    def iter_since(self, channel: Union[str, int], since: datetime, sort: str = "date",
+                   offline: bool = False, refresh: bool = False) -> Iterator[Clip]:
+        """Yield clips created at or after `since` (a datetime; naive means UTC).
+
+        With a cache, only that recent window is crawled and saved (the cache remembers how
+        far back it is complete), so a later call for the same or a shorter window needs just
+        one request to pick up new clips. A channel that is fully cached is simply brought up
+        to date. Without a cache the crawl is not saved.
+
+        offline: read the cache only, no network (warns on stderr if it may be missing clips).
+        refresh: crawl the window again even if the cache says it is covered.
+        """
+        if since.tzinfo is None:
+            since = since.replace(tzinfo=timezone.utc)
+        if offline:
+            source = self.iter_cached(channel, sort="date")
+            self._warn_if_partial(channel, since)
+        else:
+            channel_id = int(channel) if str(channel).isdigit() else self.resolve_channel_id(str(channel))
+            if self.cache:
+                self._sync_window(channel_id, since, refresh)
+                source = (Clip.from_api(d) for d in self.cache.read(channel_id, "date"))
+            else:
+                source = (Clip.from_api(d) for d in self._crawl_until(channel_id, since))
+        clips = []
+        for c in source:  # newest first, so stop at the first old clip
+            if _parse_ts(c.created_at) < since:
+                break
+            clips.append(c)
+        if sort == "views":
+            clips.sort(key=lambda c: (c.views_count, c.created_at), reverse=True)
+        yield from clips
+
+    def _sync_window(self, channel_id: int, since: datetime, refresh: bool) -> None:
+        """Make the cache hold every clip created at or after `since`."""
+        complete, synced_at = self.cache.sync_state(channel_id)
+        covered = self.cache.covered_from(channel_id)
+        covers = complete or (covered is not None and _parse_ts(covered) <= since)
+        if covers and not refresh:
+            if time.time() - synced_at < self.max_age:
+                return
+            if complete:
+                self._sync(channel_id, True, "all")  # normal incremental sync
+            else:
+                known = self.cache.known_ids(channel_id)
+                for page in self._crawl_pages(channel_id, "date", "all"):
+                    self.cache.upsert(channel_id, page)
+                    if all(d["id"] in known for d in page):
+                        break
+                self.cache.touch_synced(channel_id)
+            return
+        for page in self._crawl_pages(channel_id, "date", "all"):
+            self.cache.upsert(channel_id, page)
+            if any(_parse_ts(d["created_at"]) < since for d in page):
+                break
+        else:
+            # ran out of clips: the whole channel is cached
+            self.cache.mark_synced(channel_id)
+            return
+        if complete:  # refresh on a fully cached channel: still complete
+            self.cache.mark_synced(channel_id)
+        else:
+            older = covered is not None and _parse_ts(covered) < since
+            self.cache.mark_window(channel_id, (covered if older else since.isoformat()))
+
+    def _crawl_until(self, channel_id: int, since: datetime) -> Iterator[dict]:
+        for page in self._crawl_pages(channel_id, "date", "all"):
+            yield from page
+            if any(_parse_ts(d["created_at"]) < since for d in page):
+                return
+
+    def _warn_if_partial(self, channel: Union[str, int], since: datetime) -> None:
+        if not self.cache:
+            return
+        cid = int(channel) if str(channel).isdigit() else self.cache.get_channel_id(str(channel))
+        if cid is None:
+            return
+        complete, _ = self.cache.sync_state(cid)
+        covered = self.cache.covered_from(cid)
+        if not complete and (covered is None or _parse_ts(covered) > since):
+            have = f"back to {_parse_ts(covered):%Y-%m-%d %H:%M} UTC" if covered else "nothing for this channel"
+            print(f"warning: the cache covers {have}; clips since "
+                  f"{since:%Y-%m-%d %H:%M} UTC may be missing (run without --offline to fetch them)",
+                  file=sys.stderr)
 
     def iter_cached(self, channel: Union[str, int], sort: str = "views") -> Iterator[Clip]:
         """Yield the clips already in the cache without touching the network.
