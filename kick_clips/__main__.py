@@ -6,6 +6,7 @@ p.add_argument("channel", help="channel slug or numeric id")
 p.add_argument("--format", choices=["jsonl", "csv"], default="jsonl")
 p.add_argument("--sort", choices=["views", "date"], default="views")
 p.add_argument("--time", default="all")
+p.add_argument("--creator", metavar="USER", help="only clips made by this user (case-insensitive)")
 p.add_argument("-q", "--quiet", action="store_true", help="no progress on stderr")
 p.add_argument("--cache", default="clips.db", metavar="FILE", help="SQLite cache file (default: clips.db)")
 p.add_argument("--no-cache", action="store_true")
@@ -16,6 +17,8 @@ a = p.parse_args()
 
 clips = KickClips(progress=not a.quiet, cache=None if a.no_cache else a.cache, max_age=a.max_age).iter_clips(
     a.channel, sort=a.sort, time_range=a.time, refresh=a.refresh)
+if a.creator:
+    clips = (c for c in clips if (c.creator or "").lower() == a.creator.lower())
 if a.format == "jsonl":
     for c in clips:
         print(json.dumps(c.raw, ensure_ascii=False))

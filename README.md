@@ -19,6 +19,7 @@ Command line:
 ```
 python -m kick_clips nerdballertv --format csv            # or jsonl (full raw records)
 python -m kick_clips nerdballertv --sort date
+python -m kick_clips nerdballertv --creator SOME_USER     # only clips made by that user in the channel
 python -m kick_clips nerdballertv --refresh               # ignore the cache, re-crawl
 python -m kick_clips nerdballertv --max-age 3600          # skip the network if synced < 1h ago
 python -m kick_clips nerdballertv --no-cache -q           # no cache, no progress output
@@ -88,7 +89,7 @@ Pass the returned `cursor` back to get the next page. When there is no cursor (o
 
 **Raw data is kept.** `Clip.raw` and the cache store the full API record, so fields the library doesn't model yet are not lost, and a change in the API shape does not require a cache migration.
 
-**Client-side creator filtering.** The API has no creator filter that we know of, so `example.py` scans the whole channel and filters locally. Clips are per-channel, so it cannot list one creator's clips across all of Kick.
+**Client-side creator filtering.** The API has no creator filter that we know of, so `--creator` (CLI) and `example.py` scan the whole channel and filters locally. Clips are per-channel, so it cannot list one creator's clips across all of Kick.
 
 ## Layout
 
