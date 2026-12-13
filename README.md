@@ -17,9 +17,10 @@ for clip in kc.iter_clips("nerdballertv", sort="date"):
 Command line:
 
 ```
-python -m kick_clips nerdballertv --format csv            # or jsonl (full raw records)
+python -m kick_clips nerdballertv --format csv            # or jsonl (full raw records), or table
 python -m kick_clips nerdballertv --sort date
 python -m kick_clips nerdballertv --creator SOME_USER     # only clips made by that user in the channel
+python -m kick_clips nerdballertv --offline --format table  # show cached clips as a table, no network
 python -m kick_clips nerdballertv --refresh               # ignore the cache, re-crawl
 python -m kick_clips nerdballertv --max-age 3600          # skip the network if synced < 1h ago
 python -m kick_clips nerdballertv --no-cache -q           # no cache, no progress output

@@ -183,6 +183,20 @@ class KickClips:
         for d in self.cache.read(channel_id, sort):
             yield Clip.from_api(d)
 
+    def iter_cached(self, channel: Union[str, int], sort: str = "views") -> Iterator[Clip]:
+        """Yield the clips already in the cache without touching the network.
+
+        Raises KickError if there is no cache, or the slug has never been looked up.
+        """
+        if not self.cache:
+            raise KickError("iter_cached needs a cache")
+        if str(channel).isdigit():
+            channel_id = int(channel)
+        elif (channel_id := self.cache.get_channel_id(str(channel))) is None:
+            raise KickError(f"channel {channel!r} is not in the cache; run once without --offline")
+        for d in self.cache.read(channel_id, sort):
+            yield Clip.from_api(d)
+
     def _sync(self, channel_id: int, incremental: bool, time_range: str) -> None:
         """Bring the cache up to date. Crawls newest-first and, if the cache already
         holds a full copy, stops at the first page with nothing new."""
