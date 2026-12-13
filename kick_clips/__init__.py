@@ -1,7 +1,7 @@
 """List all clips of a Kick channel via Kick's web API.
 
     from kick_clips import KickClips
-    for clip in KickClips().iter_clips("nerdballertv"):
+    for clip in KickClips().iter_clips("xqc"):
         print(clip.id, clip.title, clip.views_count)
 """
 from __future__ import annotations
@@ -147,7 +147,7 @@ class KickClips:
             self.progress(Progress(url, page, on_page, total))
 
     def resolve_channel_id(self, slug: str) -> int:
-        """Look up the numeric channel id for a slug (e.g. 'nerdballertv' -> 57137)."""
+        """Look up the numeric channel id for a slug (e.g. 'xqc' -> 668)."""
         if self.cache and (cached := self.cache.get_channel_id(slug)) is not None:
             return cached
         err: Optional[Exception] = None
