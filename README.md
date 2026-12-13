@@ -12,21 +12,21 @@ Kick's website loads clips 20 at a time as you scroll. This project calls the sa
 from kick_clips import KickClips
 
 kc = KickClips(cache="clips.db", progress=True)
-for clip in kc.iter_clips("nerdballertv", sort="date"):
+for clip in kc.iter_clips("xqc", sort="date"):
     print(clip.duration, clip.creator, clip.title, clip.playback_url)
 ```
 
 Command line:
 
 ```
-python -m kick_clips nerdballertv --format csv            # or jsonl (full raw records), or table
-python -m kick_clips nerdballertv --sort date
-python -m kick_clips nerdballertv --creator SOME_USER     # only clips made by that user in the channel
-python -m kick_clips nerdballertv --offline --format table  # show cached clips as a table, no network
+python -m kick_clips xqc --format csv            # or jsonl (full raw records), or table
+python -m kick_clips xqc --sort date
+python -m kick_clips xqc --creator SOME_USER     # only clips made by that user in the channel
+python -m kick_clips xqc --offline --format table  # show cached clips as a table, no network
 python -m kick_clips xqc --since 7d --format table --sort date  # last 7 days; also 36h, 2w, 2026-12-01
-python -m kick_clips nerdballertv --refresh               # ignore the cache, re-crawl
-python -m kick_clips nerdballertv --max-age 3600          # skip the network if synced < 1h ago
-python -m kick_clips nerdballertv --no-cache -q           # no cache, no progress output
+python -m kick_clips xqc --refresh               # ignore the cache, re-crawl
+python -m kick_clips xqc --max-age 3600          # skip the network if synced < 1h ago
+python -m kick_clips xqc --no-cache -q           # no cache, no progress output
 ```
 
 Results go to stdout and progress goes to stderr, so output can be piped safely. With no `--format`, output is a table when stdout is a terminal and `jsonl` when piped or redirected, so scripts keep getting machine-readable output. Pass `--format table` to force the table (for example under `docker compose run -T`).
@@ -34,7 +34,7 @@ Results go to stdout and progress goes to stderr, so output can be piped safely.
 Example program (clips by one creator in a channel, as an ASCII table):
 
 ```
-python example.py CREATOR [CHANNEL]      # CHANNEL defaults to nerdballertv
+python example.py CREATOR [CHANNEL]      # CHANNEL defaults to xqc
 ```
 
 ### Docker
@@ -138,7 +138,7 @@ Other options still apply, for example `--creator SOME_USER` to narrow the list 
 | `iter_since(channel, since, sort="date", offline=False)` | Clips created at or after a `datetime`. Cached channel: reads the cache; otherwise crawls only as far back as needed. |
 | `iter_cached(channel, sort="views")` | Cached clips only, no network. |
 | `get_all_clips(channel, **kw)` | Same, as a list. |
-| `resolve_channel_id(slug)` | Slug to numeric channel id (e.g. `nerdballertv` is `57137`). |
+| `resolve_channel_id(slug)` | Slug to numeric channel id (e.g. `xqc` is `57137`). |
 
 A `Clip` has `id`, `title`, `views_count`, `duration`, `created_at`, `started_at`, `playback_url` (HLS `.m3u8`), `thumbnail_url`, `is_mature`, `category`, `creator`, a `.url` property, and the untouched API dict in `.raw`.
 
