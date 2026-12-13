@@ -1,5 +1,3 @@
-`--since` caches only the window it fetched: the cache remembers how far back it is complete, so repeat runs need one request and `--offline` can read the window. A fully cached channel is just brought up to date. With `--no-cache` nothing is saved.
-
 # kick-clips-lister
 
 A small Python library and CLI that lists **all** the clips of a [Kick](https://kick.com) channel.
@@ -48,7 +46,11 @@ The only dependency is `requests`.
 
 ## Clips from the last N days
 
-`--since` takes `7d`, `36h`, `2w` or a date such as `2026-12-01`. This lists every clip xqc's channel got in the last 7 days, from any creator, via Docker:
+`--since` takes `7d`, `36h`, `2w` or a date such as `2026-12-01`.
+
+### Last 7 days, fetch and cache
+
+This lists every clip xqc's channel got in the last 7 days, from any creator, via Docker:
 
 ```
 docker compose run --rm shell python -m kick_clips xqc --since 7d --format table --sort date
@@ -70,7 +72,9 @@ Views  Secs  Created     Creator      Title                  URL
 
 Progress goes to stderr, the table to stdout, and the clip count to stderr. The crawl runs newest-first and stops at the first clip older than the cutoff (24 requests here), so it does not walk the whole channel. The clips are saved to `clips.db`, and the cache records that it is complete back to the cutoff.
 
-**Reading the same list from the database.** Add `--offline` and no requests are made:
+### Last 7 days, offline
+
+Add `--offline` to read the same list from the database. No requests are made:
 
 ```
 docker compose run --rm shell python -m kick_clips xqc --since 7d --format table --sort date --offline
@@ -83,7 +87,9 @@ The output is the same table without the `[page N]` lines. Notes:
 - `--offline` with a window the cache doesn't cover prints a warning on stderr (for example `the cache covers back to 2026-12-06 14:00 UTC; clips since ... may be missing`) and lists what it has. Run once without `--offline` to fill the gap.
 - A window sync is not a full sync. Listing the whole channel (no `--since`) still does a complete crawl the first time.
 
-**Example: the last day, most viewed first.** Without `--sort`, the order is by views, so a short window shows the day's top clips:
+### Last day, most viewed first
+
+Without `--sort`, the order is by views, so a short window shows the day's top clips:
 
 ```
 docker compose run --rm shell python -m kick_clips xqc --since 1d --format table
@@ -104,6 +110,8 @@ Views  Secs  Created     Creator         Title                           URL
 ```
 
 This printed 34 clips after only one request (`[page 1]`, 20 clips). That one request is the check for new clips. The rest came from the cache, which an earlier `--since 7d` run had already filled. On an empty cache it would have crawled back a day instead.
+
+### Last day, offline
 
 The same command with `--offline` makes no requests at all and prints the identical table, with no `[page N]` line:
 
@@ -126,6 +134,8 @@ Views  Secs  Created     Creator         Title                           URL
 
 Both runs list the same 34 clips. The offline run only sees clips that were cached before it, so it would miss anything posted since the last online run.
 
+### Combining with other options
+
 Other options still apply, for example `--creator SOME_USER` to narrow the list to one user, or `--sort views` for the most viewed first.
 
 ## API
@@ -144,7 +154,7 @@ A `Clip` has `id`, `title`, `views_count`, `duration`, `created_at`, `started_at
 
 `progress` is either `True` (one line per request on stderr) or a callable that receives a `Progress(url, page, clips_on_page, clips_total)` after every successful request. Page `0` is the channel-id lookup.
 
-`--since` works cached or uncached. If the channel is fully cached it syncs (normally one request) and reads the cache; if not, it crawls newest-first and stops at the first clip older than the cutoff, without writing a partial crawl to the cache. Add `--offline` to use the cache only.
+`--since` caches only the window it fetched: the cache remembers how far back it is complete, so repeat runs need one request and `--offline` can read the window. A fully cached channel is just brought up to date. With `--no-cache` nothing is saved.
 
 ## How it works
 
