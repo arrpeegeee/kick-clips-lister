@@ -1,0 +1,7 @@
+services:
+  shell:
+    build: .
+    volumes:
+      - .:/app
+    stdin_open: true
+    tty: true
